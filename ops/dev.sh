@@ -39,6 +39,9 @@ trap cleanup EXIT INT TERM
 
 # ---------- 1. 启动基础设施（PostgreSQL + Redis） ----------
 echo "==> 启动 PostgreSQL / Redis（docker compose）"
+# 两个编排栈的默认网络都指向外部公共网络 public-infra（跨项目共用），
+# 网络不存在时 compose up 会直接报错，这里先确保其存在
+docker network inspect public-infra >/dev/null 2>&1 || docker network create public-infra
 docker compose -f "$ROOT/backend/docker/postgresql/docker-compose.yml" up -d
 docker compose -f "$ROOT/backend/docker/redis/docker-compose.yml" up -d
 

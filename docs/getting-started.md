@@ -189,7 +189,14 @@ cd boxia-agent
 
 ### 3.1 第一步：启动数据库
 
-在仓库根目录执行：
+本地 PostgreSQL / Redis 两个编排栈共用一个外部 Docker 网络 `public-infra`（跨项目共用，容器间按容器名互访），首次使用前需创建一次，否则 `docker compose up` 会直接报错：
+
+```bash
+# 只需执行一次，重复执行会提示 already exists，可忽略
+docker network create public-infra
+```
+
+然后在仓库根目录执行：
 
 ```bash
 docker compose -f backend/docker/postgresql/docker-compose.yml up -d
@@ -241,7 +248,7 @@ docker inspect postgres --format '{{range .Mounts}}{{.Type}}  {{.Source}}  ->  {
 docker compose -f backend/docker/redis/docker-compose.yml up -d
 ```
 
-Redis 默认绑 `127.0.0.1:6379`，开 AOF + 256mb `allkeys-lru`；DB 0 短期记忆、DB 1 Celery broker、DB 2 Celery result 三个逻辑库共用同一实例。
+Redis 默认绑 `127.0.0.1:6379`，开 AOF + 256mb `allkeys-lru`；DB 0 短期记忆、DB 1 Celery broker、DB 2 Celery result 三个逻辑库共用同一实例。该编排同样挂在 `public-infra` 外部网络上，前面已创建过则无需重复操作。
 
 **已有 PostgreSQL / Redis 时，跳过上面的 `docker compose up`**
 
@@ -529,7 +536,7 @@ PowerShell 需要显式指定 Git Bash 路径（不要直接写 `bash ops/dev.sh
 
 它会按顺序执行：
 
-1. 通过 docker compose 启动 PostgreSQL（`backend/docker/postgresql/`）和 Redis（`backend/docker/redis/`），已在运行则跳过
+1. 通过 docker compose 启动 PostgreSQL（`backend/docker/postgresql/`）和 Redis（`backend/docker/redis/`），已在运行则跳过；若外部网络 `public-infra` 不存在会自动创建
 2. 清理上次残留的 Vite（5173/5174）和 Uvicorn（8000/8001）端口占用，避免 "Port already in use"
 3. 如果 `backend/.env` 不存在，自动从 `.env.example` 复制
 4. 执行 `uv sync` 和 `alembic upgrade head`
@@ -574,7 +581,7 @@ PowerShell 需要显式指定 Git Bash 路径（不要直接写 `bash ops/dev.sh
 ```bash
 # 以下命令都在仓库根目录执行
 
-# 启动数据库
+# 启动数据库（首次需先创建共用外部网络：docker network create public-infra）
 docker compose -f backend/docker/postgresql/docker-compose.yml up -d
 
 # 启动后端（控制台 1）
@@ -861,5 +868,19 @@ lsof -i :8001
 启动后看到 `Application startup complete.` 即可回到前端页面重试登录，Vite 控制台不再报 ECONNREFUSED。
 
 > 想让前端代理指向其它后端地址（如远程联调环境），可在 `frontend/user/.env.local` 中设置 `VITE_PROXY_TARGET=http://<host>:<port>`，无需改 `vite.config.ts`。
+
+---
+
+### 4.16 `docker compose up` 报 `network public-infra declared as external, but could not be found`
+
+`backend/docker/postgresql` 与 `backend/docker/redis` 两个编排栈都挂在外部网络 `public-infra` 上（跨项目共用），该网络不会被 compose 自动创建，缺失时启动直接报错。
+
+创建一次即可：
+
+```bash
+docker network create public-infra
+```
+
+> `ops/dev.sh` 已内置自动创建逻辑，用一键脚本启动不会遇到该报错；只有手动执行 `docker compose up` 且从未建过网络时才会触发。
 
 ---

@@ -116,7 +116,8 @@
 git clone https://github.com/miragesky2049/boxia-agent.git
 cd boxia-agent
 
-# 2. 启动数据库与 Redis（Docker 一键起）
+# 2. 启动数据库与 Redis（Docker 一键起；两个编排共用外部网络 public-infra，首次执行一次）
+docker network create public-infra
 docker compose -f backend/docker/postgresql/docker-compose.yml up -d
 docker compose -f backend/docker/redis/docker-compose.yml up -d
 
