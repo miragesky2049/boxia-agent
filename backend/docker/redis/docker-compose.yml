@@ -28,3 +28,8 @@ services:
 volumes:
   redisdata:
     name: redisdata
+
+networks:
+  default:
+    name: public-infra # 公共基础服务网络，跨项目共用，需预先 docker network create public-infra
+    external: true
